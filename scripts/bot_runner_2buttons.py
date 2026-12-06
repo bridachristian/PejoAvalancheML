@@ -120,7 +120,8 @@ def run_main_forecast(forecast_params, chat_id):
             env[k] = str(v)
 
         subprocess.Popen(
-            ["python", "main_forecast_2buttons.py", "full"],
+            # ["python", "main_forecast_2buttons.py", "full"],
+            ["python", "main_forecast_2buttons_waterfall.py", "full"],
             env=env
         )
 
@@ -138,7 +139,9 @@ def run_today_forecast(chat_id):
 
         env = os.environ.copy()
         subprocess.Popen(
-            ["python", "main_forecast_2buttons.py", "today"],
+            # ["python", "main_forecast_2buttons.py", "today"],
+            ["python", "main_forecast_2buttons_waterfall.py", "full"],
+
             env=env
         )
 
