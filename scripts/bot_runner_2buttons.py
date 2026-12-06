@@ -173,8 +173,7 @@ def main():
                 data = callback["data"]
 
                 # Rispondi subito al callback per sbloccare i bottoni
-                url = f"https://api.telegram.org/bot{
-                    TOKEN}/answerCallbackQuery"
+                url = f"https://api.telegram.org/bot{TOKEN}/answerCallbackQuery"
                 requests.post(url, data={"callback_query_id": callback["id"]})
 
                 if data == "start_forecast":
