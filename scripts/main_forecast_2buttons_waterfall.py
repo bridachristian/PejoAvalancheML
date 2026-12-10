@@ -537,132 +537,168 @@ def plot_shap_oggi_domani_with_params_compact(
     # 7. FUNZIONE WATERFALL
     # ==================================================
 
-    def draw_waterfall(ax, values, date_label, output):
-    
-        cumulative = base
-    
-        # Linea verticale del valore di base
-        ax.axvline(
-            base,
-            color="gray",
-            linestyle="--",
-            linewidth=1.2,
-            alpha=0.8,
-            zorder=1
-        )
-    
-        for i, value in enumerate(values):
-    
-            next_value = cumulative + value
-    
-            # Estremi della barra
-            left = min(cumulative, next_value)
-            width = abs(value)
-    
-            # Colore e direzione della freccia
-            if value > 0:
-                color = C_POS
-                arrow = "-->"
-            elif value < 0:
-                color = C_NEG
-                arrow = "<--"
-            else:
-                color = "lightgray"
-                arrow = ""
-    
-            # Barra del contributo SHAP
-            ax.barh(
-                i,
-                width,
-                left=left,
-                height=0.65,
-                color=color,
-                edgecolor="white",
-                linewidth=0.7,
-                zorder=3
-            )
-    
-            # Freccia all'interno della barra
-            if width > 0:
-                ax.text(
-                    left + width / 2,
-                    i,
-                    arrow,
-                    ha="center",
-                    va="center",
-                    fontsize=9,
-                    fontweight="bold",
-                    color="white",
-                    zorder=4
-                )
-    
-            cumulative = next_value
-    
-        # Valore finale del modello
-        ax.scatter(
-            output,
-            len(values),
-            marker="D",
-            s=55,
-            color="black",
-            zorder=5
-        )
-    
-        ax.text(
-            output,
-            len(values) + 0.35,
-            f"{output:.3f}",
-            ha="center",
-            va="bottom",
-            fontsize=9,
-            fontweight="bold",
-            color="black"
-        )
-    
-        # Linea del valore finale
-        ax.axvline(
-            output,
-            color="black",
-            linestyle=":",
-            linewidth=1,
-            alpha=0.5,
-            zorder=1
-        )
-    
-        # Formattazione asse
-        ax.set_title(
-            date_label,
-            fontsize=11,
-            fontweight="bold",
-            pad=10
-        )
-    
-        ax.set_yticks(range(len(values)))
-        ax.invert_yaxis()
-    
-        ax.grid(
-            axis="x",
-            linestyle=":",
-            alpha=0.3,
-            zorder=0
-        )
-    
-        ax.set_axisbelow(True)
-    
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-        ax.spines["left"].set_visible(False)
-    
-        ax.tick_params(
-            axis="y",
-            length=0,
-            labelsize=8
-        )
-    
-        ax.tick_params(
-            axis="x",
-            labelsize=8
-        )
+   def draw_waterfall(ax, values, date_label, output):
+  
+          y = np.arange(len(values))
+  
+          cumulative = base
+  
+          for i, value in enumerate(values):
+  
+              next_value = cumulative + value
+  
+              left = min(cumulative, next_value)
+              width = abs(value)
+  
+              color = C_POS if value > 0 else C_NEG
+  
+              ax.barh(
+                  i,
+                  width,
+                  left=left,
+                  height=0.58,
+                  color=color,
+                  edgecolor="none",
+                  zorder=3
+              )
+  
+              # Etichetta contributo
+              if width > span * 0.075:
+  
+                  ax.text(
+                      left + width / 2,
+                      i,
+                      f"{value:+.3f}",
+                      ha="center",
+                      va="center",
+                      fontsize=8,
+                      color="white",
+                      fontweight="bold"
+                  )
+  
+              else:
+  
+                  offset = span * 0.012
+  
+                  if value >= 0:
+                      xpos = next_value + offset
+                      align = "left"
+                  else:
+                      xpos = next_value - offset
+                      align = "right"
+  
+                  ax.text(
+                      xpos,
+                      i,
+                      f"{value:+.3f}",
+                      ha=align,
+                      va="center",
+                      fontsize=8,
+                      color=color,
+                      fontweight="bold"
+                  )
+  
+              cumulative = next_value
+  
+          # Linea di riferimento del base value
+          ax.axvline(
+              base,
+              color=C_TEXT,
+              linewidth=1.2,
+              linestyle="--",
+              alpha=0.8
+          )
+  
+          # Punto finale del modello
+          ax.scatter(
+              [output],
+              [len(values) - 0.35],
+              marker="D",
+              s=35,
+              color=C_TEXT,
+              zorder=5
+          )
+  
+          # Etichette feature identiche
+          ax.set_yticks(y)
+          ax.set_yticklabels(
+              labels,
+              fontsize=9,
+              color=C_TEXT
+          )
+  
+          ax.invert_yaxis()
+  
+          ax.set_xlim(xmin, xmax)
+  
+          ax.set_xlabel(
+              "Output del modello",
+              fontsize=9,
+              color=C_LIGHT
+          )
+  
+          ax.set_title(
+              date_label,
+              fontsize=13,
+              fontweight="bold",
+              color=C_TEXT,
+              pad=12
+          )
+  
+          ax.grid(
+              axis="x",
+              color=C_GRID,
+              linewidth=0.8
+          )
+  
+          ax.set_axisbelow(True)
+  
+          ax.tick_params(
+              axis="x",
+              labelsize=8,
+              colors=C_LIGHT
+          )
+  
+          ax.tick_params(
+              axis="y",
+              length=0,
+              pad=6
+          )
+  
+          for spine in [
+              "top", "right", "left"
+          ]:
+              ax.spines[spine].set_visible(False)
+  
+          ax.spines["bottom"].set_color(C_GRID)
+  
+          # Valore finale
+          if base_value is not None:
+  
+              ax.text(
+                  0.98,
+                  0.02,
+                  f"Output: {output:.3f}",
+                  transform=ax.transAxes,
+                  ha="right",
+                  va="bottom",
+                  fontsize=10,
+                  fontweight="bold",
+                  color=C_TEXT
+              )
+  
+          else:
+  
+              ax.text(
+                  0.98,
+                  0.02,
+                  f"Somma SHAP: {output:.3f}",
+                  transform=ax.transAxes,
+                  ha="right",
+                  va="bottom",
+                  fontsize=9,
+                  color=C_TEXT
+              )
     # ==================================================
     # 8. DISEGNO DEI DUE WATERFALL
     # ==================================================
