@@ -180,7 +180,7 @@ def create_forecast_row(rilievi_num):
     return last
 
 
-def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=20):
+def plot_shap_oggi_domani_with_params_compact_OLD(shap_df, df_input, top_n=20):
     SHAP_NEG = "#258ae5"
     SHAP_POS = "#ff0e57"
 
