@@ -1211,7 +1211,8 @@ def main(mode="full"):
         shap_df['Differenza'] = shap_df['Domani'] - shap_df['Oggi']
 
         # fig = plot_shap_oggi_domani_with_params_compact(shap_df, df_input)
-        fig = plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12, base_value=explainer.expected_value)
+        # fig = plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12, base_value=explainer.expected_value)
+        fig = plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12, base_value=0.506)
         buf = BytesIO()
         fig.savefig(buf, format="png", dpi=150, bbox_inches="tight")
         buf.seek(0)
