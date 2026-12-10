@@ -563,12 +563,20 @@ def plot_shap_oggi_domani_with_params_compact(
               )
   
               # Etichetta contributo
+              if value > 0:
+                  label = f"{value:+.3f} →"
+              elif value < 0:
+                  label = f"← {value:+.3f}"
+              else:
+                  label = f"{value:+.3f}"
+                
+
               if width > span * 0.075:
   
                   ax.text(
                       left + width / 2,
                       i,
-                      f"{value:+.3f}",
+                      label,
                       ha="center",
                       va="center",
                       fontsize=8,
@@ -590,7 +598,7 @@ def plot_shap_oggi_domani_with_params_compact(
                   ax.text(
                       xpos,
                       i,
-                      f"{value:+.3f}",
+                      label,
                       ha=align,
                       va="center",
                       fontsize=8,
@@ -821,15 +829,6 @@ def plot_shap_oggi_domani_with_params_compact(
         fontsize=9
     )
 
-    fig.text(
-        0.5,
-        0.015,
-        "Ogni waterfall parte dal valore base SHAP e somma "
-        "i contributi delle feature fino all'output del modello.",
-        ha="center",
-        fontsize=8,
-        color=C_LIGHT
-    )
 
     return fig
 
