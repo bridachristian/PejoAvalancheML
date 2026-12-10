@@ -281,7 +281,10 @@ def plot_shap_oggi_domani_with_params_compact_OLD(shap_df, df_input, top_n=20):
 
     return fig
 
-def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
+
+def plot_shap_oggi_domani_with_params_compact(
+    shap_df, df_input, top_n=12, base_value=None
+):
 
     import matplotlib.pyplot as plt
     import numpy as np
@@ -292,8 +295,8 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
     # COLORI
     # ==================================================
 
-    C_POS = "#D65A70"       # Aumento contributo
-    C_NEG = "#3988C8"       # Diminuzione contributo
+    C_POS = "#D65A70"
+    C_NEG = "#3988C8"
     C_TEXT = "#263646"
     C_GRID = "#E5E9ED"
     C_LIGHT = "#718096"
@@ -327,30 +330,93 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
     }
 
     # ==================================================
-    # 1. CALCOLO DIFFERENZE SHAP
+    # 1. PREPARAZIONE SHAP
     # ==================================================
 
-    df = pd.DataFrame(index=shap_df.index)
+    required = ["Oggi", "Domani"]
 
-    df["Delta_SHAP"] = (
-        shap_df["Domani"] - shap_df["Oggi"]
+    if not all(c in shap_df.columns for c in required):
+        raise ValueError(
+            "shap_df deve contenere le colonne Oggi e Domani"
+        )
+
+    shap_data = shap_df[required].copy()
+
+    shap_data = shap_data.replace(
+        [np.inf, -np.inf], np.nan
+    ).dropna()
+
+    if shap_data.empty:
+        raise ValueError("Nessun valore SHAP valido.")
+
+    # Importanza combinata:
+    # massima influenza assoluta tra le due giornate
+
+    shap_data["importance"] = np.maximum(
+        shap_data["Oggi"].abs(),
+        shap_data["Domani"].abs()
     )
 
-    df = df.replace([np.inf, -np.inf], np.nan)
-    df = df.dropna(subset=["Delta_SHAP"])
-
-    # Seleziona le feature con maggiore variazione
-    df["abs_delta"] = df["Delta_SHAP"].abs()
-
-    df = df.sort_values(
-        "abs_delta", ascending=False
-    ).head(top_n)
-
-    # Ordine per grafico
-    df = df.sort_values("Delta_SHAP")
+    shap_data = shap_data.sort_values(
+        "importance",
+        ascending=False
+    )
 
     # ==================================================
-    # 2. PARAMETRI METEOROLOGICI
+    # 2. SELEZIONE FEATURE COMUNI
+    # ==================================================
+
+    # Se necessario, aggrega le feature meno importanti
+    # in una categoria "Altre feature"
+
+    if len(shap_data) > top_n:
+
+        selected = shap_data.head(top_n - 1)[
+            required
+        ].copy()
+
+        remaining = shap_data.iloc[top_n - 1:][
+            required
+        ].sum()
+
+        selected.loc["Altre feature"] = remaining
+
+    else:
+
+        selected = shap_data[required].copy()
+
+    # Stesso ordine per entrambi i waterfall
+    feature_order = list(selected.index)
+
+    labels = [
+        feature_labels.get(name, name)
+        for name in feature_order
+    ]
+
+    # ==================================================
+    # 3. BASE VALUE SHAP
+    # ==================================================
+
+    if base_value is not None:
+
+        base_array = np.asarray(base_value).reshape(-1)
+
+        # Per predict_proba binario, seleziona classe 1
+        if len(base_array) > 1:
+            base = float(base_array[1])
+        else:
+            base = float(base_array[0])
+
+    else:
+        # Senza base_value mostriamo solo la somma SHAP
+        base = 0.0
+
+    # Output ricostruito
+    output_oggi = base + selected["Oggi"].sum()
+    output_domani = base + selected["Domani"].sum()
+
+    # ==================================================
+    # 4. PARAMETRI METEOROLOGICI
     # ==================================================
 
     parametri = {
@@ -365,10 +431,14 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
         "TH03G": ("Temp. neve 30 cm", "°C")
     }
 
+    if len(df_input) < 2:
+        raise ValueError(
+            "df_input deve contenere almeno due righe."
+        )
+
     giorno_oggi = df_input.index[0]
     giorno_domani = df_input.index[1]
 
-    # Mantiene soltanto i parametri che cambiano
     parametri_cambiati = []
 
     for p, (nome, unita) in parametri.items():
@@ -388,179 +458,271 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
                 (nome, oggi, domani, unita)
             )
 
+    date_oggi = giorno_oggi.strftime("%d/%m/%Y")
+    date_domani = giorno_domani.strftime("%d/%m/%Y")
+
     # ==================================================
-    # 3. CREAZIONE FIGURA
+    # 5. LIMITI COMUNI AI DUE WATERFALL
     # ==================================================
 
-    n_features = len(df)
-    n_parametri = len(parametri_cambiati)
+    def get_cumulative(values):
 
-    fig_height = max(
-        5.5,
-        2.5 + n_features * 0.43 + n_parametri * 0.32
+        cumulative = [base]
+
+        for value in values:
+            cumulative.append(
+                cumulative[-1] + value
+            )
+
+        return cumulative
+
+    values_oggi = selected["Oggi"].values
+    values_domani = selected["Domani"].values
+
+    cumulative_oggi = get_cumulative(values_oggi)
+    cumulative_domani = get_cumulative(values_domani)
+
+    all_points = (
+        cumulative_oggi + cumulative_domani
     )
 
+    xmin = min(all_points)
+    xmax = max(all_points)
+
+    span = max(xmax - xmin, 0.01)
+
+    xmin -= span * 0.22
+    xmax += span * 0.22
+
+    # ==================================================
+    # 6. CREAZIONE FIGURA
+    # ==================================================
+
+    n_features = len(selected)
+    n_parametri = len(parametri_cambiati)
+
+    waterfall_height = max(
+        4.2,
+        2.0 + n_features * 0.43
+    )
+
+    table_height = max(
+        0.9,
+        0.45 + n_parametri * 0.30
+    )
+
+    fig_height = waterfall_height + table_height + 2.0
+
     fig = plt.figure(
-        figsize=(12, fig_height),
+        figsize=(15, fig_height),
         facecolor=C_BG
     )
 
     gs = fig.add_gridspec(
-        2, 1,
+        2, 2,
         height_ratios=[
-            max(2.5, n_features * 0.43),
-            max(0.65, n_parametri * 0.32 + 0.4)
+            waterfall_height,
+            table_height
         ],
-        hspace=0.38
+        hspace=0.48,
+        wspace=0.25
     )
 
-    ax = fig.add_subplot(gs[0])
-    ax_table = fig.add_subplot(gs[1])
+    ax_oggi = fig.add_subplot(gs[0, 0])
+    ax_domani = fig.add_subplot(gs[0, 1])
+
+    ax_table = fig.add_subplot(gs[1, :])
 
     # ==================================================
-    # 4. GRAFICO ΔSHAP
+    # 7. FUNZIONE WATERFALL
     # ==================================================
 
-    y = np.arange(n_features)
+    def draw_waterfall(ax, values, date_label, output):
 
-    values = df["Delta_SHAP"].values
+        y = np.arange(len(values))
 
-    colors = [
-        C_POS if v > 0 else C_NEG
-        for v in values
-    ]
+        cumulative = base
 
-    ax.barh(
-        y,
-        values,
-        color=colors,
-        height=0.58,
-        edgecolor="none"
-    )
+        for i, value in enumerate(values):
 
-    ax.set_yticks(y)
+            next_value = cumulative + value
 
-    labels = [
-        feature_labels.get(name, name)
-        for name in df.index
-    ]
+            left = min(cumulative, next_value)
+            width = abs(value)
 
-    ax.set_yticklabels(
-        labels,
-        fontsize=10,
-        color=C_TEXT
-    )
+            color = C_POS if value > 0 else C_NEG
 
-    # Linea centrale
-    ax.axvline(
-        0,
-        color=C_TEXT,
-        linewidth=1.1,
-        zorder=3
-    )
+            ax.barh(
+                i,
+                width,
+                left=left,
+                height=0.58,
+                color=color,
+                edgecolor="none",
+                zorder=3
+            )
 
-    # Scala simmetrica
-    max_abs = max(
-        np.max(np.abs(values)) if len(values) else 0,
-        0.001
-    )
+            # Etichetta contributo
+            if width > span * 0.075:
 
-    limit = max_abs * 1.30
+                ax.text(
+                    left + width / 2,
+                    i,
+                    f"{value:+.3f}",
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    color="white",
+                    fontweight="bold"
+                )
 
-    ax.set_xlim(-limit, limit)
+            else:
 
-    ax.grid(
-        axis="x",
-        color=C_GRID,
-        linewidth=0.8,
-        zorder=0
-    )
+                offset = span * 0.012
 
-    ax.set_axisbelow(True)
+                if value >= 0:
+                    xpos = next_value + offset
+                    align = "left"
+                else:
+                    xpos = next_value - offset
+                    align = "right"
 
-    # Etichette numeriche
-    for i, v in enumerate(values):
+                ax.text(
+                    xpos,
+                    i,
+                    f"{value:+.3f}",
+                    ha=align,
+                    va="center",
+                    fontsize=8,
+                    color=color,
+                    fontweight="bold"
+                )
 
-        offset = limit * 0.025
+            cumulative = next_value
 
-        if v >= 0:
-            xpos = v + offset
-            align = "left"
-        else:
-            xpos = v - offset
-            align = "right"
+        # Linea di riferimento del base value
+        ax.axvline(
+            base,
+            color=C_TEXT,
+            linewidth=1.2,
+            linestyle="--",
+            alpha=0.8
+        )
 
-        ax.text(
-            xpos,
-            i,
-            f"{v:+.3f}",
-            ha=align,
-            va="center",
+        # Punto finale del modello
+        ax.scatter(
+            [output],
+            [len(values) - 0.35],
+            marker="D",
+            s=35,
+            color=C_TEXT,
+            zorder=5
+        )
+
+        # Etichette feature identiche
+        ax.set_yticks(y)
+        ax.set_yticklabels(
+            labels,
             fontsize=9,
+            color=C_TEXT
+        )
+
+        ax.invert_yaxis()
+
+        ax.set_xlim(xmin, xmax)
+
+        ax.set_xlabel(
+            "Output del modello",
+            fontsize=9,
+            color=C_LIGHT
+        )
+
+        ax.set_title(
+            date_label,
+            fontsize=13,
             fontweight="bold",
-            color=C_POS if v > 0 else C_NEG
+            color=C_TEXT,
+            pad=12
         )
 
-    # Aspetto assi
-    ax.set_xlabel(
-        "Variazione del contributo SHAP (Domani − Oggi)",
-        fontsize=10,
-        color=C_TEXT,
-        labelpad=10
-    )
-
-    ax.tick_params(
-        axis="x",
-        labelsize=9,
-        colors=C_LIGHT
-    )
-
-    ax.tick_params(
-        axis="y",
-        length=0,
-        pad=8
-    )
-
-    for spine in ["top", "right", "left"]:
-        ax.spines[spine].set_visible(False)
-
-    ax.spines["bottom"].set_color(C_GRID)
-
-    ax.set_title(
-        "Quali variabili cambiano il contributo al rischio?",
-        fontsize=13,
-        fontweight="bold",
-        color=C_TEXT,
-        pad=15
-    )
-
-    # Legenda
-    legend_elements = [
-        Patch(
-            facecolor=C_NEG,
-            label="Contributo diminuisce"
-        ),
-        Patch(
-            facecolor=C_POS,
-            label="Contributo aumenta"
+        ax.grid(
+            axis="x",
+            color=C_GRID,
+            linewidth=0.8
         )
-    ]
 
-    ax.legend(
-        handles=legend_elements,
-        loc="lower right",
-        frameon=False,
-        fontsize=9
+        ax.set_axisbelow(True)
+
+        ax.tick_params(
+            axis="x",
+            labelsize=8,
+            colors=C_LIGHT
+        )
+
+        ax.tick_params(
+            axis="y",
+            length=0,
+            pad=6
+        )
+
+        for spine in [
+            "top", "right", "left"
+        ]:
+            ax.spines[spine].set_visible(False)
+
+        ax.spines["bottom"].set_color(C_GRID)
+
+        # Valore finale
+        if base_value is not None:
+
+            ax.text(
+                0.98,
+                0.02,
+                f"Output: {output:.3f}",
+                transform=ax.transAxes,
+                ha="right",
+                va="bottom",
+                fontsize=10,
+                fontweight="bold",
+                color=C_TEXT
+            )
+
+        else:
+
+            ax.text(
+                0.98,
+                0.02,
+                f"Somma SHAP: {output:.3f}",
+                transform=ax.transAxes,
+                ha="right",
+                va="bottom",
+                fontsize=9,
+                color=C_TEXT
+            )
+
+    # ==================================================
+    # 8. DISEGNO DEI DUE WATERFALL
+    # ==================================================
+
+    draw_waterfall(
+        ax_oggi,
+        values_oggi,
+        f"OGGI | {date_oggi}",
+        output_oggi
+    )
+
+    draw_waterfall(
+        ax_domani,
+        values_domani,
+        f"DOMANI | {date_domani}",
+        output_domani
     )
 
     # ==================================================
-    # 5. TABELLA PARAMETRI CHE CAMBIANO
+    # 9. TABELLA PARAMETRI METEOROLOGICI
     # ==================================================
 
     ax_table.axis("off")
-
-    date_oggi = giorno_oggi.strftime("%d/%m")
-    date_domani = giorno_domani.strftime("%d/%m")
 
     if n_parametri > 0:
 
@@ -578,13 +740,13 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
             cellText=cell_text,
             colLabels=[
                 "Parametro",
-                f"Oggi {date_oggi}",
-                f"Domani {date_domani}"
+                f"Oggi {giorno_oggi.strftime('%d/%m')}",
+                f"Domani {giorno_domani.strftime('%d/%m')}"
             ],
             cellLoc="center",
             colLoc="center",
             colWidths=[0.42, 0.29, 0.29],
-            bbox=[0.08, 0.02, 0.84, 0.96]
+            bbox=[0.12, 0.02, 0.76, 0.96]
         )
 
         table.auto_set_font_size(False)
@@ -596,14 +758,19 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
             cell.set_linewidth(0.6)
 
             if row == 0:
+
                 cell.set_text_props(
                     weight="bold",
                     color=C_TEXT
                 )
+
                 cell.set_facecolor("#EDF1F5")
 
             else:
-                cell.set_text_props(color=C_TEXT)
+
+                cell.set_text_props(
+                    color=C_TEXT
+                )
 
                 if col == 0:
                     cell.set_text_props(
@@ -623,36 +790,54 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
         )
 
     # ==================================================
-    # 6. TITOLO GENERALE E LEGENDA
+    # 10. TITOLO GENERALE E LEGENDA
     # ==================================================
 
     fig.suptitle(
         "CONFRONTO PREVISIONE VALANGHE",
-        fontsize=16,
+        fontsize=17,
         fontweight="bold",
         color=C_TEXT,
         y=0.98
     )
 
-    fig.text(
-        0.5, 0.945,
-        f"OGGI {date_oggi}/{giorno_oggi.year}  "
-        f"→  DOMANI {date_domani}/{giorno_domani.year}",
-        ha="center",
-        fontsize=10,
-        color=C_LIGHT
+    # Legenda comune
+    legend_elements = [
+        Patch(
+            facecolor=C_POS,
+            label="Contributo positivo"
+        ),
+        Patch(
+            facecolor=C_NEG,
+            label="Contributo negativo"
+        )
+    ]
+
+    fig.legend(
+        handles=legend_elements,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.945),
+        ncol=2,
+        frameon=False,
+        fontsize=9
     )
 
     fig.text(
-        0.5, 0.015,
-        "ΔSHAP positivo: maggiore contributo alla probabilità domani  |  "
-        "ΔSHAP negativo: minore contributo",
+        0.5,
+        0.015,
+        "Ogni waterfall parte dal valore base SHAP e somma "
+        "i contributi delle feature fino all'output del modello.",
         ha="center",
         fontsize=8,
         color=C_LIGHT
     )
 
     return fig
+
+
+# ======================================================
+# FORECAST PER UNA RIGA
+# ======================================================
 
 
 # ======================================================
@@ -1025,7 +1210,8 @@ def main(mode="full"):
 
         shap_df['Differenza'] = shap_df['Domani'] - shap_df['Oggi']
 
-        fig = plot_shap_oggi_domani_with_params_compact(shap_df, df_input)
+        # fig = plot_shap_oggi_domani_with_params_compact(shap_df, df_input)
+        fig = plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12, base_value=explainer.expected_value)
         buf = BytesIO()
         fig.savefig(buf, format="png", dpi=150, bbox_inches="tight")
         buf.seek(0)
