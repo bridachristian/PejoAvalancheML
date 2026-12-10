@@ -177,24 +177,24 @@ def main():
     last_update_id = None
     
     # Invio pulsanti a tutti gli utenti autorizzati
-    # for chat_id in ALLOWED_CHAT_IDS:
-    #    send_forecast_buttons(chat_id)
-
     for chat_id in ALLOWED_CHAT_IDS:
-        print("Invio pulsanti a:", chat_id)
-    
-        response = requests.post(
-            f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-            json={
-                "chat_id": chat_id,
-                "text": "🤖 Bot Pejo Avalanche ML attivo!"
-            },
-            timeout=10
-        )
-    
-        print(response.status_code, response.text)
-    
         send_forecast_buttons(chat_id)
+
+    # for chat_id in ALLOWED_CHAT_IDS:
+    #    print("Invio pulsanti a:", chat_id)
+    #
+    #   response = requests.post(
+    #        f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+    #        json={
+    #            "chat_id": chat_id,
+    #            "text": "🤖 Bot Pejo Avalanche ML attivo!"
+    #        },
+    #        timeout=10
+    #    )
+    #
+    #    print(response.status_code, response.text)
+    #
+    #   send_forecast_buttons(chat_id)
 
     while True:
         updates = handle_updates(
