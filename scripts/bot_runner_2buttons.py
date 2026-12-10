@@ -15,6 +15,13 @@ os.chdir("C:/Users/Christian/OneDrive/Desktop/Valanghe/PejoAvalancheML/scripts")
 load_dotenv()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")  # fallback
+CHAT_ID_2 = os.getenv("TELEGRAM_CHAT_ID_2")
+
+ALLOWED_CHAT_IDS = {
+    str(chat_id)
+    for chat_id in [CHAT_ID, CHAT_ID_2]
+    if chat_id
+}
 
 if not TOKEN:
     raise RuntimeError("TELEGRAM_BOT_TOKEN mancante")
@@ -51,7 +58,7 @@ def send_forecast_buttons(chat_id):
             "inline_keyboard": [
                 [
                     {"text": "📅 Previsione OGGI", "callback_data": "forecast_today"},
-                    {"text": "🟢 Forecast completo",
+                    {"text": "🟢 Simulazione DOMANI",
                         "callback_data": "start_forecast"}
                 ]
             ]
@@ -111,54 +118,67 @@ VALID_NIGHTCLOUDS = {"sereno", "poco nuvoloso", "nuvoloso"}
 # RUN MAIN_FORECAST
 # ======================================================
 def run_main_forecast(forecast_params, chat_id):
-    """Avvia main_forecast_test.py in background"""
+
     try:
-        send_telegram_message("🟢 Avvio analisi forecast...", chat_id)
+        send_telegram_message(
+            "🟢 Avvio simulazione DOMANI...",
+            chat_id
+        )
 
         env = os.environ.copy()
+
+        # Parametri previsionali
         for k, v in forecast_params.items():
             env[k] = str(v)
 
+        # Destinatario dei risultati
+        env["TELEGRAM_CHAT_ID"] = str(chat_id)
+
         subprocess.Popen(
-            # ["python", "main_forecast_2buttons.py", "full"],
             ["python", "main_forecast_2buttons_waterfall.py", "full"],
             env=env
         )
 
-        # send_telegram_message(
-        #     "✅ Analisi forecast avviata in background.", chat_id)
-
     except Exception as e:
-        send_telegram_message(f"❌ Errore nell'avvio forecast: {e}", chat_id)
+        send_telegram_message(
+            f"❌ Errore nell'avvio forecast: {e}",
+            chat_id
+        )
 
 
 def run_today_forecast(chat_id):
-    """Avvia previsione per oggi in background"""
+
     try:
-        send_telegram_message("🟢 Avvio previsione OGGI...", chat_id)
+        send_telegram_message(
+            "🟢 Avvio previsione OGGI...",
+            chat_id
+        )
 
         env = os.environ.copy()
-        subprocess.Popen(
-            # ["python", "main_forecast_2buttons.py", "today"],
-            ["python", "main_forecast_2buttons_waterfall.py", "today"],
 
+        # Destinatario dei risultati
+        env["TELEGRAM_CHAT_ID"] = str(chat_id)
+
+        subprocess.Popen(
+            ["python", "main_forecast_2buttons_waterfall.py", "today"],
             env=env
         )
 
-        # send_telegram_message(
-        #     "✅ Previsione OGGI avviata in background.", chat_id)
-
     except Exception as e:
         send_telegram_message(
-            f"❌ Errore nell'avvio previsione oggi: {e}", chat_id)
-
-
+            f"❌ Errore nell'avvio previsione oggi: {e}",
+            chat_id
+        )
+        
 # ======================================================
 # MAIN LOOP
 # ======================================================
 def main():
     last_update_id = None
-    send_forecast_buttons(CHAT_ID)
+    
+    # Invio pulsanti a tutti gli utenti autorizzati
+    for chat_id in ALLOWED_CHAT_IDS:
+        send_forecast_buttons(chat_id)
 
     while True:
         updates = handle_updates(
@@ -171,6 +191,8 @@ def main():
                 callback = update["callback_query"]
                 chat_id = callback["message"]["chat"]["id"]
                 data = callback["data"]
+                if str(chat_id) not in ALLOWED_CHAT_IDS:
+                   continue
 
                 # Rispondi subito al callback per sbloccare i bottoni
                 url = f"https://api.telegram.org/bot{TOKEN}/answerCallbackQuery"
@@ -191,6 +213,8 @@ def main():
             msg = update["message"]
             chat_id = msg["chat"]["id"]
             text = msg.get("text", "").strip()
+            if str(chat_id) not in ALLOWED_CHAT_IDS:
+                continue
 
             # /cancel
             if text.lower() == "/cancel":
