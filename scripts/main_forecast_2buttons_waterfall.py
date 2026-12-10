@@ -537,7 +537,7 @@ def plot_shap_oggi_domani_with_params_compact(
     # 7. FUNZIONE WATERFALL
     # ==================================================
 
-   def draw_waterfall(ax, values, date_label, output):
+    def draw_waterfall(ax, values, date_label, output):
   
           y = np.arange(len(values))
   
