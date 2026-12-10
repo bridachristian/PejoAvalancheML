@@ -300,26 +300,26 @@ def plot_shap_waterfall_telegram(shap_values, feature_values, feature_names,
 
     # Etichette leggibili e unità: mantenute coerenti con il notebook.
     meta = {
-        "DayOfSeason": ("Day of season", ""),
-        "HSnum": ("Snow depth", "cm"),
-        "Precip_3d": ("3-day precipitation", "mm"),
-        "PR": ("Ram penetration", "cm"),
-        "TH01G": ("Snow temperature (10 cm)", "°C"),
-        "HS_delta_1d": ("Snow depth change (1 day)", "cm"),
-        "TminG_delta_3d": ("Minimum temperature change (3 days)", "°C"),
-        "TminG_delta_5d": ("Minimum temperature change (5 days)", "°C"),
-        "TmaxG_delta_2d": ("Maximum temperature change (2 days)", "°C"),
-        "HS_delta_2d": ("Snow depth change (2 days)", "cm"),
-        "TmaxG_delta_3d": ("Maximum temperature change (3 days)", "°C"),
-        "TaG_delta_5d": ("Air temperature change (5 days)", "°C"),
-        "TH03G": ("Snow temperature (30 cm)", "°C"),
-        "TmaxG_delta_1d": ("Maximum temperature change (1 day)", "°C"),
-        "Precip_2d": ("2-day precipitation", "mm"),
-        "Tsnow_delta_1d": ("Snow temperature change (1 day)", "°C"),
-        "HS_delta_5d": ("Snow depth change (5 days)", "cm"),
-        "Tsnow_delta_3d": ("Snow temperature change (3 days)", "°C"),
-        "TmaxG_delta_5d": ("Maximum temperature change (5 days)", "°C"),
-        "TempGrad_HS": ("Thermal gradient", "°C/m"),
+        "DayOfSeason": ("Giorno stagione", ""),
+        "HSnum": ("Altezza neve", "cm"),
+        "Precip_3d": ("Precipitazioni 3 gg", "mm"),
+        "PR": ("Penetrazione RAM", "cm"),
+        "TH01G": ("Temp. neve (10 cm)", "°C"),
+        "HS_delta_1d": ("Δ Altezza neve 1 gg", "cm"),
+        "TminG_delta_3d": ("Δ Tmin 3 gg", "°C"),
+        "TminG_delta_5d": ("Δ Tmin 5 gg", "°C"),
+        "TmaxG_delta_2d": ("Δ Tmax 2 gg", "°C"),
+        "HS_delta_2d": ("Δ Altezza neve 2 gg", "cm"),
+        "TmaxG_delta_3d": ("Δ Tmax 3 gg", "°C"),
+        "TaG_delta_5d": ("Δ Temp. aria 5 gg", "°C"),
+        "TH03G": ("Temp. neve (30 cm)", "°C"),
+        "TmaxG_delta_1d": ("Δ Tmax 1 gg", "°C"),
+        "Precip_2d": ("Precipitazioni 2 gg", "mm"),
+        "Tsnow_delta_1d": ("Δ Temp. neve 1 gg", "°C"),
+        "HS_delta_5d": ("Δ Altezza neve 5 gg", "cm"),
+        "Tsnow_delta_3d": ("Δ Temp. neve 3 gg", "°C"),
+        "TmaxG_delta_5d": ("Δ Tmax 5 gg", "°C"),
+        "TempGrad_HS": ("Gradiente termico", "°C/m"),
     }
 
     C_BG = "#FFFFFF"
@@ -428,9 +428,9 @@ def plot_shap_waterfall_telegram(shap_values, feature_values, feature_names,
                     color="#AEB8C2", lw=0.9, zorder=2)
 
         if name == "__OTHER_POS__":
-            display_name, observation = "Other features (+)", ""
+            display_name, observation = "Altre features (+)", ""
         elif name == "__OTHER_NEG__":
-            display_name, observation = "Other features (−)", ""
+            display_name, observation = "Altre features (−)", ""
         else:
             display_name, unit = meta.get(name, (name, ""))
             obs = observed.get(name)
@@ -462,32 +462,32 @@ def plot_shap_waterfall_telegram(shap_values, feature_values, feature_names,
     fig.text(0.5, 0.955, f"{label.upper()}  •  {row_date}",
              ha="center", va="center", fontsize=16, fontweight="bold",
              color=C_TEXT)
-    fig.text(0.5, 0.91, "SHAP explanation – avalanche probability",
+    fig.text(0.5, 0.91, "SHAP explanation – Probabilità Valanghe",
              ha="center", va="center", fontsize=11, color=C_LIGHT)
 
     fig.add_artist(Line2D([0.10, 0.13], [0.865, 0.865], transform=fig.transFigure,
                           color=C_BASE, linewidth=1.8, linestyle="--"))
-    fig.text(0.14, 0.855, f"Baseline = {base_value:.2f}",
+    fig.text(0.14, 0.855, f"Base = {base_value:.2f}",
              fontsize=10, fontweight="bold", color=C_BASE)
 
     fig.add_artist(Line2D([0.53, 0.56], [0.865, 0.865], transform=fig.transFigure,
                           color=C_FINAL, linewidth=1.8, linestyle=":"))
-    fig.text(0.57, 0.855, f"Final probability = {final_value:.2f}",
+    fig.text(0.57, 0.855, f"Probabilità (somma contributi) = {final_value:.2f}",
              fontsize=10, fontweight="bold", color=C_FINAL)
 
-    ax.set_xlabel("Cumulative model output", fontsize=10,
+    ax.set_xlabel("Contributo cumulativo al modello", fontsize=10,
                   fontweight="bold", color=C_TEXT, labelpad=9)
 
     # Legenda essenziale, leggibile sullo schermo del telefono.
-    fig.text(0.08, 0.105, "How to read", fontsize=10,
+    fig.text(0.08, 0.105, "Legenda", fontsize=10,
              fontweight="bold", color=C_TEXT)
     fig.text(0.08, 0.072, "●", fontsize=14, color=C_POS, va="center")
-    fig.text(0.105, 0.072, "Increases avalanche probability",
+    fig.text(0.105, 0.072, "Aumenta la probabilità",
              fontsize=8.5, color=C_TEXT, va="center")
     fig.text(0.55, 0.072, "●", fontsize=14, color=C_NEG, va="center")
-    fig.text(0.575, 0.072, "Decreases avalanche probability",
+    fig.text(0.575, 0.072, "Diminuisce la probabilità",
              fontsize=8.5, color=C_TEXT, va="center")
-    fig.text(0.08, 0.032, "Bar length = strength of the feature contribution",
+    fig.text(0.08, 0.032, "Lungh. barra = Impatto della variabile",
              fontsize=8, color=C_LIGHT)
 
     return fig
