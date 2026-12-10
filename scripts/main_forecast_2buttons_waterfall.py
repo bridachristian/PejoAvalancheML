@@ -281,6 +281,379 @@ def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=20):
 
     return fig
 
+def plot_shap_oggi_domani_with_params_compact(shap_df, df_input, top_n=12):
+
+    import matplotlib.pyplot as plt
+    import numpy as np
+    import pandas as pd
+    from matplotlib.patches import Patch
+
+    # ==================================================
+    # COLORI
+    # ==================================================
+
+    C_POS = "#D65A70"       # Aumento contributo
+    C_NEG = "#3988C8"       # Diminuzione contributo
+    C_TEXT = "#263646"
+    C_GRID = "#E5E9ED"
+    C_LIGHT = "#718096"
+    C_BG = "#FFFFFF"
+
+    # ==================================================
+    # NOMI FEATURE
+    # ==================================================
+
+    feature_labels = {
+        "DayOfSeason": "Giorno stagione",
+        "HSnum": "Altezza neve",
+        "Precip_3d": "Precipitazioni 3 gg",
+        "PR": "Penetrazione RAM",
+        "TH01G": "Temp. neve 10 cm",
+        "TH03G": "Temp. neve 30 cm",
+        "HS_delta_1d": "Variazione neve 1 gg",
+        "HS_delta_2d": "Variazione neve 2 gg",
+        "HS_delta_5d": "Variazione neve 5 gg",
+        "TmaxG_delta_1d": "Variazione Tmax 1 gg",
+        "TmaxG_delta_2d": "Variazione Tmax 2 gg",
+        "TmaxG_delta_3d": "Variazione Tmax 3 gg",
+        "TmaxG_delta_5d": "Variazione Tmax 5 gg",
+        "TminG_delta_3d": "Variazione Tmin 3 gg",
+        "TminG_delta_5d": "Variazione Tmin 5 gg",
+        "Tsnow_delta_1d": "Variazione T neve 1 gg",
+        "Tsnow_delta_3d": "Variazione T neve 3 gg",
+        "TaG_delta_5d": "Variazione T aria 5 gg",
+        "TempGrad_HS": "Gradiente termico",
+        "Precip_2d": "Precipitazioni 2 gg"
+    }
+
+    # ==================================================
+    # 1. CALCOLO DIFFERENZE SHAP
+    # ==================================================
+
+    df = pd.DataFrame(index=shap_df.index)
+
+    df["Delta_SHAP"] = (
+        shap_df["Domani"] - shap_df["Oggi"]
+    )
+
+    df = df.replace([np.inf, -np.inf], np.nan)
+    df = df.dropna(subset=["Delta_SHAP"])
+
+    # Seleziona le feature con maggiore variazione
+    df["abs_delta"] = df["Delta_SHAP"].abs()
+
+    df = df.sort_values(
+        "abs_delta", ascending=False
+    ).head(top_n)
+
+    # Ordine per grafico
+    df = df.sort_values("Delta_SHAP")
+
+    # ==================================================
+    # 2. PARAMETRI METEOROLOGICI
+    # ==================================================
+
+    parametri = {
+        "TaG": ("Temp. aria", "°C"),
+        "TminG": ("Tmin", "°C"),
+        "TmaxG": ("Tmax", "°C"),
+        "HSnum": ("Altezza neve", "cm"),
+        "HNnum": ("Neve fresca", "cm"),
+        "rho": ("Densità neve", "kg/m³"),
+        "PR": ("Penetrazione RAM", "cm"),
+        "TH01G": ("Temp. neve 10 cm", "°C"),
+        "TH03G": ("Temp. neve 30 cm", "°C")
+    }
+
+    giorno_oggi = df_input.index[0]
+    giorno_domani = df_input.index[1]
+
+    # Mantiene soltanto i parametri che cambiano
+    parametri_cambiati = []
+
+    for p, (nome, unita) in parametri.items():
+
+        if p not in df_input.columns:
+            continue
+
+        oggi = df_input.loc[giorno_oggi, p]
+        domani = df_input.loc[giorno_domani, p]
+
+        if pd.isna(oggi) or pd.isna(domani):
+            continue
+
+        if not np.isclose(oggi, domani):
+
+            parametri_cambiati.append(
+                (nome, oggi, domani, unita)
+            )
+
+    # ==================================================
+    # 3. CREAZIONE FIGURA
+    # ==================================================
+
+    n_features = len(df)
+    n_parametri = len(parametri_cambiati)
+
+    fig_height = max(
+        5.5,
+        2.5 + n_features * 0.43 + n_parametri * 0.32
+    )
+
+    fig = plt.figure(
+        figsize=(12, fig_height),
+        facecolor=C_BG
+    )
+
+    gs = fig.add_gridspec(
+        2, 1,
+        height_ratios=[
+            max(2.5, n_features * 0.43),
+            max(0.65, n_parametri * 0.32 + 0.4)
+        ],
+        hspace=0.38
+    )
+
+    ax = fig.add_subplot(gs[0])
+    ax_table = fig.add_subplot(gs[1])
+
+    # ==================================================
+    # 4. GRAFICO ΔSHAP
+    # ==================================================
+
+    y = np.arange(n_features)
+
+    values = df["Delta_SHAP"].values
+
+    colors = [
+        C_POS if v > 0 else C_NEG
+        for v in values
+    ]
+
+    ax.barh(
+        y,
+        values,
+        color=colors,
+        height=0.58,
+        edgecolor="none"
+    )
+
+    ax.set_yticks(y)
+
+    labels = [
+        feature_labels.get(name, name)
+        for name in df.index
+    ]
+
+    ax.set_yticklabels(
+        labels,
+        fontsize=10,
+        color=C_TEXT
+    )
+
+    # Linea centrale
+    ax.axvline(
+        0,
+        color=C_TEXT,
+        linewidth=1.1,
+        zorder=3
+    )
+
+    # Scala simmetrica
+    max_abs = max(
+        np.max(np.abs(values)) if len(values) else 0,
+        0.001
+    )
+
+    limit = max_abs * 1.30
+
+    ax.set_xlim(-limit, limit)
+
+    ax.grid(
+        axis="x",
+        color=C_GRID,
+        linewidth=0.8,
+        zorder=0
+    )
+
+    ax.set_axisbelow(True)
+
+    # Etichette numeriche
+    for i, v in enumerate(values):
+
+        offset = limit * 0.025
+
+        if v >= 0:
+            xpos = v + offset
+            align = "left"
+        else:
+            xpos = v - offset
+            align = "right"
+
+        ax.text(
+            xpos,
+            i,
+            f"{v:+.3f}",
+            ha=align,
+            va="center",
+            fontsize=9,
+            fontweight="bold",
+            color=C_POS if v > 0 else C_NEG
+        )
+
+    # Aspetto assi
+    ax.set_xlabel(
+        "Variazione del contributo SHAP (Domani − Oggi)",
+        fontsize=10,
+        color=C_TEXT,
+        labelpad=10
+    )
+
+    ax.tick_params(
+        axis="x",
+        labelsize=9,
+        colors=C_LIGHT
+    )
+
+    ax.tick_params(
+        axis="y",
+        length=0,
+        pad=8
+    )
+
+    for spine in ["top", "right", "left"]:
+        ax.spines[spine].set_visible(False)
+
+    ax.spines["bottom"].set_color(C_GRID)
+
+    ax.set_title(
+        "Quali variabili cambiano il contributo al rischio?",
+        fontsize=13,
+        fontweight="bold",
+        color=C_TEXT,
+        pad=15
+    )
+
+    # Legenda
+    legend_elements = [
+        Patch(
+            facecolor=C_NEG,
+            label="Contributo diminuisce"
+        ),
+        Patch(
+            facecolor=C_POS,
+            label="Contributo aumenta"
+        )
+    ]
+
+    ax.legend(
+        handles=legend_elements,
+        loc="lower right",
+        frameon=False,
+        fontsize=9
+    )
+
+    # ==================================================
+    # 5. TABELLA PARAMETRI CHE CAMBIANO
+    # ==================================================
+
+    ax_table.axis("off")
+
+    date_oggi = giorno_oggi.strftime("%d/%m")
+    date_domani = giorno_domani.strftime("%d/%m")
+
+    if n_parametri > 0:
+
+        cell_text = []
+
+        for nome, oggi, domani, unita in parametri_cambiati:
+
+            cell_text.append([
+                nome,
+                f"{oggi:.1f} {unita}",
+                f"{domani:.1f} {unita}"
+            ])
+
+        table = ax_table.table(
+            cellText=cell_text,
+            colLabels=[
+                "Parametro",
+                f"Oggi {date_oggi}",
+                f"Domani {date_domani}"
+            ],
+            cellLoc="center",
+            colLoc="center",
+            colWidths=[0.42, 0.29, 0.29],
+            bbox=[0.08, 0.02, 0.84, 0.96]
+        )
+
+        table.auto_set_font_size(False)
+        table.set_fontsize(9)
+
+        for (row, col), cell in table.get_celld().items():
+
+            cell.set_edgecolor("#DCE2E8")
+            cell.set_linewidth(0.6)
+
+            if row == 0:
+                cell.set_text_props(
+                    weight="bold",
+                    color=C_TEXT
+                )
+                cell.set_facecolor("#EDF1F5")
+
+            else:
+                cell.set_text_props(color=C_TEXT)
+
+                if col == 0:
+                    cell.set_text_props(
+                        weight="bold",
+                        color=C_TEXT
+                    )
+
+    else:
+
+        ax_table.text(
+            0.5, 0.5,
+            "Nessuna variazione nei parametri meteorologici",
+            ha="center",
+            va="center",
+            fontsize=10,
+            color=C_LIGHT
+        )
+
+    # ==================================================
+    # 6. TITOLO GENERALE E LEGENDA
+    # ==================================================
+
+    fig.suptitle(
+        "CONFRONTO PREVISIONE VALANGHE",
+        fontsize=16,
+        fontweight="bold",
+        color=C_TEXT,
+        y=0.98
+    )
+
+    fig.text(
+        0.5, 0.945,
+        f"OGGI {date_oggi}/{giorno_oggi.year}  "
+        f"→  DOMANI {date_domani}/{giorno_domani.year}",
+        ha="center",
+        fontsize=10,
+        color=C_LIGHT
+    )
+
+    fig.text(
+        0.5, 0.015,
+        "ΔSHAP positivo: maggiore contributo alla probabilità domani  |  "
+        "ΔSHAP negativo: minore contributo",
+        ha="center",
+        fontsize=8,
+        color=C_LIGHT
+    )
+
+    return fig
+
 
 # ======================================================
 # FORECAST PER UNA RIGA
