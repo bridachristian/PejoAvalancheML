@@ -48,24 +48,51 @@ load_dotenv()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
-if not TOKEN or not CHAT_ID:
+# Se TELEGRAM_CHAT_IDS è definito, usa tutti i destinatari.
+# Altrimenti mantiene il comportamento precedente.
+CHAT_IDS = [
+    chat.strip()
+    for chat in os.getenv("TELEGRAM_CHAT_IDS", CHAT_ID or "").split(",")
+    if chat.strip()
+]
+
+if not TOKEN or not CHAT_IDS:
     raise RuntimeError(
-        "TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID devono essere impostati nelle env vars")
+        "TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID devono essere impostati"
+    )
 
 
 def send_telegram_message(message):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
-    payload = {"chat_id": CHAT_ID, "text": message, "parse_mode": "Markdown"}
-    requests.post(url, data=payload)
 
-# Invia via Telegram
+    for chat_id in CHAT_IDS:
+        payload = {
+            "chat_id": chat_id,
+            "text": message,
+            "parse_mode": "Markdown"
+        }
+
+        response = requests.post(url, data=payload, timeout=15)
+        response.raise_for_status()
 
 
 def send_telegram_image(image_bytes):
     url = f"https://api.telegram.org/bot{TOKEN}/sendPhoto"
-    files = {"photo": image_bytes}
-    data = {"chat_id": CHAT_ID}
-    requests.post(url, files=files, data=data)
+
+    for chat_id in CHAT_IDS:
+        image_bytes.seek(0)
+
+        files = {"photo": image_bytes}
+        data = {"chat_id": chat_id}
+
+        response = requests.post(
+            url,
+            files=files,
+            data=data,
+            timeout=30
+        )
+        response.raise_for_status()
+
 
 
 def handle_updates():
